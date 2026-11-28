@@ -450,11 +450,11 @@ function doConfetti(big=false){
 // Orden de prioridad del audio: 1) grabación propia (guardada en el dispositivo),
 // 2) archivo sonidos/letras/<id>.mp3 si existe, 3) voz sintética del navegador.
 const LETRAS = [
-  { id:'a', group:'vocales', big:'A', say:'a',  color:'#E53935' },
-  { id:'e', group:'vocales', big:'E', say:'e',  color:'#FB8C00' },
-  { id:'i', group:'vocales', big:'I', say:'i',  color:'#43A047' },
-  { id:'o', group:'vocales', big:'O', say:'o',  color:'#1E88E5' },
-  { id:'u', group:'vocales', big:'U', say:'u',  color:'#8E24AA' },
+  { id:'a', group:'vocales', file:true, big:'A', say:'a',  color:'#E53935' },
+  { id:'e', group:'vocales', file:true, big:'E', say:'e',  color:'#FB8C00' },
+  { id:'i', group:'vocales', file:true, big:'I', say:'i',  color:'#43A047' },
+  { id:'o', group:'vocales', file:true, big:'O', say:'o',  color:'#1E88E5' },
+  { id:'u', group:'vocales', file:true, big:'U', say:'u',  color:'#8E24AA' },
   { id:'mmm',   group:'boca', txt:'Mmm',     emoji:'😋', say:'mmmmm',        color:'#D81B60' },
   { id:'sss',   group:'boca', txt:'Sss',     emoji:'🐍', say:'sssss',        color:'#2E7D32' },
   { id:'shh',   group:'boca', txt:'Shhh',    emoji:'🤫', say:'shhhh',        color:'#5E35B1' },
@@ -562,7 +562,16 @@ function playLetra(l){
   now.textContent=`🔊 ${l.big||l.txt} ${l.emoji||''}`;
   now.style.color=l.color;
   if(recs[l.id]){ const a=new Audio(recs[l.id]); a.play().catch(()=>{}); currentAudio=a; return; }
-  if(letraFiles[l.id]){ const a=letraFiles[l.id]; a.currentTime=0; a.play().catch(()=>{}); currentAudio=a; return; }
+  if(letraFiles[l.id]||l.file){
+    const a=letraFiles[l.id]||new Audio(LETRAS_BASE+l.id+'.mp3');
+    a.currentTime=0; currentAudio=a;
+    a.play().catch(()=>{ if(currentAudio===a) speakLetra(l); });  // si falla el archivo, voz del móvil
+    return;
+  }
+  speakLetra(l);
+}
+function speakLetra(l){
+  const now=document.getElementById('bNow');
   if(!speakVoice) refreshVoices();
   if(speakVoice){
     const u=new SpeechSynthesisUtterance(l.say);
