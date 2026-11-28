@@ -97,6 +97,34 @@ html,body{width:100%;height:100%;font-family:'Segoe UI',Arial,sans-serif;backgro
 #loaderBar{width:200px;height:7px;background:#E0DDFF;border-radius:7px;overflow:hidden}
 #loaderFill{height:100%;width:0%;background:linear-gradient(90deg,#6C63FF,#38bdf8);border-radius:7px;transition:width .3s}
 
+/* ── MODE PICKER (home) ── */
+.modes{display:flex;flex-wrap:wrap;gap:16px;justify-content:center}
+.btn-mode{background:#fff;color:#6C63FF;font-size:clamp(1.05rem,3vw,1.5rem);font-weight:800;border:none;border-radius:28px;padding:18px 28px;cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.25);transition:transform .15s;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:210px}
+.btn-mode .ico{font-size:clamp(2.2rem,8vmin,3.4rem);line-height:1}
+.btn-mode:active{transform:scale(.95)}
+
+/* ── LETRAS / SONIDOS BOARD ── */
+#board{background:var(--bg);justify-content:flex-start;padding:12px 16px;overflow-y:auto}
+.b-top{width:100%;max-width:820px;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.b-btn{background:rgba(108,99,255,.15);color:#4b44c9;border:none;border-radius:50px;padding:10px 16px;font-size:1rem;font-weight:800;cursor:pointer}
+.b-btn.on{background:#FF5252;color:#fff}
+.b-btn:active{transform:scale(.95)}
+.b-now{width:100%;max-width:820px;min-height:1.6em;text-align:center;font-size:clamp(1rem,3.5vw,1.4rem);font-weight:800;color:#555;margin-bottom:6px}
+.b-sec{width:100%;max-width:820px;font-size:1rem;font-weight:800;color:#888;margin:8px 0 8px 4px;text-transform:uppercase;letter-spacing:.05em}
+.b-grid{width:100%;max-width:820px;display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(100px,28vw,145px),1fr));gap:clamp(10px,2.5vw,16px);margin-bottom:10px}
+.tile{position:relative;aspect-ratio:1;border:none;border-radius:var(--r);background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.1);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:transform .15s;border:4px solid transparent;color:var(--c,#333);padding:6px}
+.tile:active{transform:scale(.93)}
+.tile .big{font-size:clamp(3.2rem,15vmin,6rem);font-weight:900;line-height:1}
+.tile .txt{font-size:clamp(1.6rem,7vmin,2.8rem);font-weight:900;line-height:1.05;text-align:center}
+.tile .emo{font-size:clamp(1.4rem,6vmin,2.4rem);line-height:1}
+.tile .mic{position:absolute;top:6px;right:8px;font-size:.9rem;opacity:.8}
+.tile.playing{border-color:var(--c,#6C63FF);animation:pop .5s}
+.tile.rec{border-color:#FF5252;animation:pulse 1s infinite}
+#board.recmode .tile{outline:3px dashed rgba(255,82,82,.5);outline-offset:-8px}
+@keyframes pulse{50%{transform:scale(1.05)}}
+.b-help{width:100%;max-width:820px;font-size:.85rem;color:#777;line-height:1.5;background:#fff;border-radius:14px;padding:10px 14px;margin:4px 0 14px;display:none}
+#board.recmode .b-help{display:block}
+
 #confetti{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:999}
 .gear-ring{position:absolute;top:0;left:0;width:40px;height:40px;border-radius:50%;border:3px solid transparent;border-top-color:#6C63FF;pointer-events:none}
 .gear-ring.spin{animation:spin 3s linear forwards}
@@ -121,7 +149,10 @@ html,body{width:100%;height:100%;font-family:'Segoe UI',Arial,sans-serif;backgro
 <div id="home" class="screen">
   <div class="h-title">🎵 SoniJuego</div>
   <div class="h-sub">¡Escucha y adivina!</div>
-  <button class="btn-play" onclick="startGame()">▶ ¡Jugar!</button>
+  <div class="modes">
+    <button class="btn-mode" onclick="startGame()"><span class="ico">🐶🚂</span>Animales y cosas</button>
+    <button class="btn-mode" onclick="openBoard()"><span class="ico">🅰️👄</span>Letras y sonidos</button>
+  </div>
 </div>
 
 <div id="game" class="screen">
@@ -137,6 +168,20 @@ html,body{width:100%;height:100%;font-family:'Segoe UI',Arial,sans-serif;backgro
   <div class="cards-wrap">
     <div class="grid" id="grid"></div>
   </div>
+</div>
+
+<div id="board" class="screen">
+  <div class="b-top">
+    <button class="b-btn" onclick="stopBoard();showScreen('home')">🏠 Inicio</button>
+    <button class="b-btn" onclick="playRandom()">🎲 Sorpresa</button>
+    <button class="b-btn" id="recToggle" onclick="toggleRecMode()">🎙️ Grabar mi voz</button>
+  </div>
+  <div class="b-help">🎙️ <b>Modo grabar:</b> toca un botón para empezar a grabar (se pone rojo) y vuelve a tocarlo para parar. Tu grabación sustituye a la voz del móvil. Mantén pulsado un botón 2 segundos para borrar su grabación. Pulsa «✅ Terminar» al acabar.</div>
+  <div class="b-now" id="bNow">Toca un botón para escuchar</div>
+  <div class="b-sec">Vocales</div>
+  <div class="b-grid" id="gridVocales"></div>
+  <div class="b-sec">Sonidos con la boca</div>
+  <div class="b-grid" id="gridBoca"></div>
 </div>
 
 <div id="win" class="screen">
@@ -397,6 +442,161 @@ function doConfetti(big=false){
   const pieces=Array.from({length:big?200:90},()=>({x:Math.random()*cv.width,y:-20,w:8+Math.random()*8,h:14+Math.random()*10,color:cols[Math.random()*cols.length|0],angle:Math.random()*360,speed:3+Math.random()*5,rot:(Math.random()-.5)*8}));
   (function draw(){cx.clearRect(0,0,cv.width,cv.height);pieces.forEach(p=>{p.y+=p.speed;p.angle+=p.rot;cx.save();cx.translate(p.x,p.y);cx.rotate(p.angle*Math.PI/180);cx.fillStyle=p.color;cx.fillRect(-p.w/2,-p.h/2,p.w,p.h);cx.restore();});if(pieces.some(p=>p.y<cv.height))requestAnimationFrame(draw);else cx.clearRect(0,0,cv.width,cv.height);})();
 }
+
+// ── LETRAS Y SONIDOS ───────────────────────────────
+// Orden de prioridad del audio: 1) grabación propia (guardada en el dispositivo),
+// 2) archivo sonidos/letras/<id>.mp3 si existe, 3) voz sintética del navegador.
+const LETRAS = [
+  { id:'a', group:'vocales', big:'A', say:'a',  color:'#E53935' },
+  { id:'e', group:'vocales', big:'E', say:'e',  color:'#FB8C00' },
+  { id:'i', group:'vocales', big:'I', say:'i',  color:'#43A047' },
+  { id:'o', group:'vocales', big:'O', say:'o',  color:'#1E88E5' },
+  { id:'u', group:'vocales', big:'U', say:'u',  color:'#8E24AA' },
+  { id:'mmm',   group:'boca', txt:'Mmm',     emoji:'😋', say:'mmmmm',        color:'#D81B60' },
+  { id:'sss',   group:'boca', txt:'Sss',     emoji:'🐍', say:'sssss',        color:'#2E7D32' },
+  { id:'shh',   group:'boca', txt:'Shhh',    emoji:'🤫', say:'shhhh',        color:'#5E35B1' },
+  { id:'brrr',  group:'boca', txt:'Brrr',    emoji:'🚗', say:'brrrrrrum',    color:'#EF6C00' },
+  { id:'muac',  group:'boca', txt:'Muac',    emoji:'😘', say:'muac',         color:'#E91E63' },
+  { id:'pa',    group:'boca', txt:'Pa pa',   emoji:'👄', say:'pa, pa, pa',   color:'#00897B' },
+  { id:'nam',   group:'boca', txt:'Ñam ñam', emoji:'🍽️', say:'ñam ñam',      color:'#6D4C41' },
+  { id:'uau',   group:'boca', txt:'¡Uau!',   emoji:'😮', say:'¡uaaau!',      color:'#3949AB' },
+];
+const LETRAS_BASE = BASE + 'letras/';
+
+// IndexedDB para las grabaciones
+let dbP=null;
+function db(){
+  if(!dbP) dbP=new Promise((res,rej)=>{ const r=indexedDB.open('sonijuego',1); r.onupgradeneeded=()=>r.result.createObjectStore('rec'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+  return dbP;
+}
+async function dbOp(mode,fn){ const d=await db(); return new Promise((res,rej)=>{ const tx=d.transaction('rec',mode); const st=tx.objectStore('rec'); const r=fn(st); tx.oncomplete=()=>res(r&&r.result); tx.onerror=()=>rej(tx.error); }); }
+const recs={};        // id -> objectURL de la grabación
+const letraFiles={};  // id -> Audio de archivo (si existe)
+let boardReady=false;
+
+async function loadRecordings(){
+  try{
+    const keys=await dbOp('readonly',st=>st.getAllKeys());
+    for(const k of keys||[]){ const b=await dbOp('readonly',st=>st.get(k)); if(b) recs[k]=URL.createObjectURL(b); }
+  }catch(e){ console.warn('IndexedDB no disponible',e); }
+}
+function probeLetterFiles(){
+  LETRAS.forEach(l=>{
+    const a=new Audio(); a.preload='auto';
+    a.addEventListener('canplaythrough',()=>{ letraFiles[l.id]=a; },{once:true});
+    a.src=LETRAS_BASE+l.id+'.mp3'; a.load();
+  });
+}
+
+function tileHTML(l){
+  const inner = l.big ? `<span class="big">${l.big}</span>` : `<span class="txt">${l.txt}</span><span class="emo">${l.emoji}</span>`;
+  return inner + `<span class="mic">${recs[l.id]?'🎙️':''}</span>`;
+}
+function renderBoard(){
+  const gv=document.getElementById('gridVocales'), gb=document.getElementById('gridBoca');
+  gv.innerHTML=''; gb.innerHTML='';
+  LETRAS.forEach(l=>{
+    const b=document.createElement('button');
+    b.className='tile'; b.id='tile-'+l.id; b.style.setProperty('--c',l.color);
+    b.innerHTML=tileHTML(l);
+    let hold=null, held=false;
+    b.addEventListener('pointerdown',()=>{ held=false; if(recMode&&recs[l.id]) hold=setTimeout(()=>{ held=true; deleteRec(l); },2000); });
+    ['pointerup','pointerleave','pointercancel'].forEach(e=>b.addEventListener(e,()=>clearTimeout(hold)));
+    b.addEventListener('click',()=>{ if(held) return; recMode?toggleRecording(l):playLetra(l); });
+    (l.group==='vocales'?gv:gb).appendChild(b);
+  });
+}
+async function openBoard(){
+  if(!boardReady){ boardReady=true; await loadRecordings(); probeLetterFiles(); }
+  renderBoard(); showScreen('board');
+  if('speechSynthesis' in window) speechSynthesis.getVoices(); // precarga voces
+}
+
+let speakVoice=null;
+function esVoice(){
+  if(speakVoice) return speakVoice;
+  const v=('speechSynthesis' in window)?speechSynthesis.getVoices():[];
+  speakVoice=v.find(x=>x.lang==='es-ES')||v.find(x=>x.lang&&x.lang.startsWith('es'))||null;
+  return speakVoice;
+}
+function stopBoard(){
+  if(currentAudio){ currentAudio.pause(); currentAudio.currentTime=0; }
+  if('speechSynthesis' in window) speechSynthesis.cancel();
+}
+function playLetra(l){
+  stopBoard();
+  document.querySelectorAll('.tile.playing').forEach(t=>t.classList.remove('playing'));
+  const t=document.getElementById('tile-'+l.id);
+  if(t){ void t.offsetWidth; t.classList.add('playing'); setTimeout(()=>t.classList.remove('playing'),1500); }
+  const now=document.getElementById('bNow');
+  now.textContent=`🔊 ${l.big||l.txt} ${l.emoji||''}`;
+  now.style.color=l.color;
+  if(recs[l.id]){ const a=new Audio(recs[l.id]); a.play().catch(()=>{}); currentAudio=a; return; }
+  if(letraFiles[l.id]){ const a=letraFiles[l.id]; a.currentTime=0; a.play().catch(()=>{}); currentAudio=a; return; }
+  if('speechSynthesis' in window){
+    const u=new SpeechSynthesisUtterance(l.say);
+    u.lang='es-ES'; const v=esVoice(); if(v) u.voice=v;
+    u.rate=.7; u.pitch=1.1; u.volume=1;
+    speechSynthesis.speak(u);
+  } else {
+    now.textContent=`${l.big||l.txt} — sin voz: grábala con 🎙️`;
+  }
+}
+let lastRandom=null;
+function playRandom(){
+  if(recMode) return;
+  let l; do{ l=LETRAS[Math.random()*LETRAS.length|0]; }while(LETRAS.length>1&&l===lastRandom);
+  lastRandom=l; playLetra(l);
+}
+
+// Grabación
+let recMode=false, mediaRec=null, recTarget=null, recStream=null;
+function toggleRecMode(){
+  if(mediaRec) stopRecording();
+  recMode=!recMode;
+  document.getElementById('board').classList.toggle('recmode',recMode);
+  const b=document.getElementById('recToggle');
+  b.classList.toggle('on',recMode);
+  b.textContent=recMode?'✅ Terminar':'🎙️ Grabar mi voz';
+  document.getElementById('bNow').textContent=recMode?'Toca un botón para grabar':'Toca un botón para escuchar';
+  document.getElementById('bNow').style.color='';
+  if(!recMode && recStream){ recStream.getTracks().forEach(t=>t.stop()); recStream=null; }
+}
+async function toggleRecording(l){
+  if(mediaRec){ const same=recTarget===l; stopRecording(); if(same) return; }
+  if(!navigator.mediaDevices||!window.MediaRecorder){ alert('Este navegador no permite grabar audio.'); return; }
+  try{
+    if(!recStream) recStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}});
+  }catch(e){ alert('No se pudo usar el micrófono. Revisa los permisos.'); return; }
+  stopBoard();
+  const chunks=[]; recTarget=l;
+  mediaRec=new MediaRecorder(recStream);
+  mediaRec.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); };
+  mediaRec.onstop=async()=>{
+    const blob=new Blob(chunks,{type:mediaRec.mimeType||'audio/webm'});
+    mediaRec=null;
+    document.getElementById('tile-'+l.id)?.classList.remove('rec');
+    if(blob.size<500) return;
+    if(recs[l.id]) URL.revokeObjectURL(recs[l.id]);
+    recs[l.id]=URL.createObjectURL(blob);
+    try{ await dbOp('readwrite',st=>st.put(blob,l.id)); }catch(e){ console.warn(e); }
+    renderBoard();
+    document.getElementById('bNow').textContent=`✅ Guardado: ${l.big||l.txt}`;
+    const a=new Audio(recs[l.id]); a.play().catch(()=>{}); currentAudio=a;
+  };
+  mediaRec.start();
+  document.getElementById('tile-'+l.id)?.classList.add('rec');
+  document.getElementById('bNow').textContent=`🔴 Grabando «${l.big||l.txt}»… toca otra vez para parar`;
+}
+function stopRecording(){ if(mediaRec&&mediaRec.state!=='inactive') mediaRec.stop(); }
+async function deleteRec(l){
+  if(!confirm(`¿Borrar tu grabación de «${l.big||l.txt}»?`)) return;
+  URL.revokeObjectURL(recs[l.id]); delete recs[l.id];
+  try{ await dbOp('readwrite',st=>st.delete(l.id)); }catch(e){}
+  renderBoard();
+  document.getElementById('bNow').textContent=`🗑️ Borrada: ${l.big||l.txt}`;
+}
+if('speechSynthesis' in window) speechSynthesis.onvoiceschanged=()=>{ speakVoice=null; };
 
 window.addEventListener('load', initAudio);
 </script>
