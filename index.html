@@ -124,6 +124,8 @@ html,body{width:100%;height:100%;font-family:'Segoe UI',Arial,sans-serif;backgro
 @keyframes pulse{50%{transform:scale(1.05)}}
 .b-help{width:100%;max-width:820px;font-size:.85rem;color:#777;line-height:1.5;background:#fff;border-radius:14px;padding:10px 14px;margin:4px 0 14px;display:none}
 #board.recmode .b-help{display:block}
+.b-warn{display:none;width:100%;max-width:820px;font-size:.9rem;color:#8a3b00;line-height:1.5;background:#FFF3E0;border:2px solid #FFB74D;border-radius:14px;padding:10px 14px;margin:0 0 10px}
+.b-voice{display:none;width:100%;max-width:820px;padding:8px 12px;border:2px solid #E0DDFF;border-radius:14px;font-size:.9rem;font-weight:700;color:#555;background:#fff;margin-bottom:8px}
 
 #confetti{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:999}
 .gear-ring{position:absolute;top:0;left:0;width:40px;height:40px;border-radius:50%;border:3px solid transparent;border-top-color:#6C63FF;pointer-events:none}
@@ -177,6 +179,8 @@ html,body{width:100%;height:100%;font-family:'Segoe UI',Arial,sans-serif;backgro
     <button class="b-btn" id="recToggle" onclick="toggleRecMode()">🎙️ Grabar mi voz</button>
   </div>
   <div class="b-help">🎙️ <b>Modo grabar:</b> toca un botón para empezar a grabar (se pone rojo) y vuelve a tocarlo para parar. Tu grabación sustituye a la voz del móvil. Mantén pulsado un botón 2 segundos para borrar su grabación. Pulsa «✅ Terminar» al acabar.</div>
+  <div class="b-warn" id="voiceWarn">⚠️ Este móvil no tiene ninguna voz en español, así que no puede leer las letras. Graba tu voz con «🎙️ Grabar mi voz», o instala la voz española del móvil (en Android: Ajustes → Accesibilidad / Idioma → <i>Salida de texto a voz</i> → Motor de Google → instalar «Español (España)») y vuelve a abrir la app.</div>
+  <select class="b-voice" id="voiceSel" onchange="chooseVoice(this.value)"></select>
   <div class="b-now" id="bNow">Toca un botón para escuchar</div>
   <div class="b-sec">Vocales</div>
   <div class="b-grid" id="gridVocales"></div>
@@ -508,15 +512,42 @@ function renderBoard(){
 async function openBoard(){
   if(!boardReady){ boardReady=true; await loadRecordings(); probeLetterFiles(); }
   renderBoard(); showScreen('board');
-  if('speechSynthesis' in window) speechSynthesis.getVoices(); // precarga voces
+  waitVoices();
 }
 
-let speakVoice=null;
-function esVoice(){
-  if(speakVoice) return speakVoice;
-  const v=('speechSynthesis' in window)?speechSynthesis.getVoices():[];
-  speakVoice=v.find(x=>x.lang==='es-ES')||v.find(x=>x.lang&&x.lang.startsWith('es'))||null;
-  return speakVoice;
+// Voces del navegador: solo se usan voces en español. En Android las voces
+// cargan tarde (voiceschanged) y algunas dan el idioma como "es_ES".
+let speakVoice=null, esVoices=[];
+const normLang=l=>(l||'').replace('_','-').toLowerCase();
+function refreshVoices(){
+  if(!('speechSynthesis' in window)) return;
+  const all=speechSynthesis.getVoices();
+  esVoices=all.filter(v=>normLang(v.lang).startsWith('es'));
+  const score=v=>(normLang(v.lang)==='es-es'?4:0)+(v.localService?2:0)+(/google|españ|spain|monica|jorge|paulina/i.test(v.name)?1:0);
+  esVoices.sort((a,b)=>score(b)-score(a));
+  let saved=null; try{ saved=localStorage.getItem('soni-voz'); }catch(e){}
+  speakVoice=esVoices.find(v=>v.voiceURI===saved)||esVoices[0]||null;
+  renderVoiceUI(all.length>0);
+}
+function waitVoices(ms=2000){
+  return new Promise(res=>{
+    if(!('speechSynthesis' in window)) return res();
+    if(speechSynthesis.getVoices().length){ refreshVoices(); return res(); }
+    const t=setTimeout(()=>{ refreshVoices(); res(); },ms);
+    speechSynthesis.addEventListener('voiceschanged',()=>{ clearTimeout(t); refreshVoices(); res(); },{once:true});
+  });
+}
+function renderVoiceUI(loaded){
+  const sel=document.getElementById('voiceSel'), warn=document.getElementById('voiceWarn');
+  if(!sel) return;
+  sel.innerHTML=esVoices.map(v=>`<option value="${v.voiceURI}">🗣️ ${v.name} (${v.lang})</option>`).join('');
+  if(speakVoice) sel.value=speakVoice.voiceURI;
+  sel.style.display=esVoices.length>1?'block':'none';
+  warn.style.display=(loaded&&!esVoices.length)||!('speechSynthesis' in window)?'block':'none';
+}
+function chooseVoice(uri){
+  speakVoice=esVoices.find(v=>v.voiceURI===uri)||speakVoice;
+  try{ localStorage.setItem('soni-voz',uri); }catch(e){}
 }
 function stopBoard(){
   if(currentAudio){ currentAudio.pause(); currentAudio.currentTime=0; }
@@ -532,13 +563,15 @@ function playLetra(l){
   now.style.color=l.color;
   if(recs[l.id]){ const a=new Audio(recs[l.id]); a.play().catch(()=>{}); currentAudio=a; return; }
   if(letraFiles[l.id]){ const a=letraFiles[l.id]; a.currentTime=0; a.play().catch(()=>{}); currentAudio=a; return; }
-  if('speechSynthesis' in window){
+  if(!speakVoice) refreshVoices();
+  if(speakVoice){
     const u=new SpeechSynthesisUtterance(l.say);
-    u.lang='es-ES'; const v=esVoice(); if(v) u.voice=v;
+    u.voice=speakVoice; u.lang=speakVoice.lang;
     u.rate=.7; u.pitch=1.1; u.volume=1;
     speechSynthesis.speak(u);
   } else {
-    now.textContent=`${l.big||l.txt} — sin voz: grábala con 🎙️`;
+    // Nunca usar una voz en otro idioma (diría «ei» en vez de «a»)
+    now.textContent=`${l.big||l.txt} — no hay voz en español: grábala con 🎙️`;
   }
 }
 let lastRandom=null;
@@ -595,7 +628,7 @@ async function deleteRec(l){
   renderBoard();
   document.getElementById('bNow').textContent=`🗑️ Borrada: ${l.big||l.txt}`;
 }
-if('speechSynthesis' in window) speechSynthesis.onvoiceschanged=()=>{ speakVoice=null; };
+if('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged',refreshVoices);
 
 window.addEventListener('load', initAudio);
 </script>
